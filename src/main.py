@@ -4,6 +4,7 @@ import os
 import signal
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -179,7 +180,9 @@ def run_recordings(args, mode, cookies):
 
     if isinstance(args.user, list):
         processes = []
-        for user in args.user:
+        for i, user in enumerate(args.user):
+            if i > 0:
+                time.sleep(5)
             config = _build_config(args, mode, cookies, user=user)
             p = multiprocessing.Process(target=record_user, args=(config,))
             p.start()

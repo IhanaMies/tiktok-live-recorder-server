@@ -18,6 +18,11 @@ class IPBlockedByWAF(TikTokRecorderError):
     def __init__(self, message="IP blocked by WAF"):
         super().__init__(message)
 
+class RoomIdError(TikTokRecorderError):
+    """Error related to room ID issues."""
+
+    def __init__(self, message):
+        super().__init__(message)
 
 class LiveNotFound(TikTokRecorderError):
     """Raised when a live stream is not found."""

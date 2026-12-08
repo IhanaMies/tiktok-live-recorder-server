@@ -9,7 +9,7 @@ from core.tiktok_api import TikTokAPI
 from utils.logger_manager import logger
 from utils.recorder_config import RecorderConfig
 from utils.video_management import VideoManagement
-from utils.custom_exceptions import LiveNotFound, UserLiveError, TikTokRecorderError
+from utils.custom_exceptions import LiveNotFound, RoomIdError, UserLiveError, TikTokRecorderError
 from utils.enums import Mode, Error, TimeOut, TikTokError
 
 
@@ -99,8 +99,8 @@ class TikTokRecorder:
         if not self.tiktok.is_room_alive(self.room_id):
             raise UserLiveError(f"@{self.user}: {TikTokError.USER_NOT_CURRENTLY_LIVE}")
 
-        self._stamp_last_online()
         self.start_recording(self.user, self.room_id)
+        self._stamp_last_online()
 
     def automatic_mode(self):
         self._publish_status("waiting")
@@ -109,6 +109,10 @@ class TikTokRecorder:
                 self._publish_status("stopped")
                 return
             try:
+                if not self.user:
+                    raise UserLiveError(f"{TikTokError.USERNAME_ERROR}")
+                if not self.room_id:
+                    raise UserLiveError(f"@{self.user}: {TikTokError.ROOM_ID_ERROR}")
                 self.room_id = self.tiktok.get_room_id_from_user(self.user)
                 self._publish_status("live")
                 self.manual_mode()
@@ -166,10 +170,10 @@ class TikTokRecorder:
         }
 
     def _stamp_last_online(self) -> None:
-        """Record that the user was observed live right now.
+        """Record when the user was last seen ending a live.
 
-        Only called after the live-room check succeeds, so it represents
-        a real observation, not an intent to record.
+        Called after a live recording finishes, so the timestamp reflects
+        when the live actually stopped (not when it was first detected).
         """
         if self._status_dict is None or self._status_key is None:
             return

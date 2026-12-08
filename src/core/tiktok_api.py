@@ -218,9 +218,14 @@ class TikTokAPI:
 
         if not content or "Please wait" in content:
             raise UserLiveError(TikTokError.WAF_BLOCKED)
-        
-        data = response.json()
 
+        try:
+            data = response.json()
+        except ValueError:
+            raise UserLiveError(
+                f"TikTok API returned an invalid response for user '{user}'. Expected JSON, got something else"
+            )
+        
         return (data.get("data") or {}).get("user", {}).get("roomId")
 
     def get_followers_list(self, sec_uid) -> list:

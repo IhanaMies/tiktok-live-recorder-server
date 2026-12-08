@@ -17,6 +17,9 @@ class UserState(str, Enum):
     STOPPED = "stopped"
 
 
+ERROR_RESPAWN_COOLDOWN = 60.0  # seconds before auto-recovering an errored user
+
+
 SpawnFn = Callable[[str, "multiprocessing.Manager"], multiprocessing.Process]
 
 
@@ -139,11 +142,14 @@ class UserStore:
     def seed(self, users: list[str]) -> None:
         """Spawn recorder processes for the union of `users` and persisted users."""
         seen: set[str] = set()
-        for raw in self._load_persisted() + list(users):
+        all_users = self._load_persisted() + list(users)
+        for i, raw in enumerate(all_users):
             user = self._normalize(raw)
             if not user or user in seen:
                 continue
             seen.add(user)
+            if i > 0:
+                time.sleep(5)
             self._spawn(user)
         self._persist()
         self._ensure_watchdog()
@@ -161,6 +167,36 @@ class UserStore:
                 return False, f"user '{user}' is already being recorded"
             self._spawn(user)
             self._persist()
+        return True, user
+
+    def refresh(self, user: str) -> tuple[bool, str]:
+        """
+        Re-spawn the recorder process for a user whose status is currently
+        `error`. Returns (ok, message).
+
+        ok=False when the user is unknown, currently live, or not in the
+        `error` state. ok=True on successful re-spawn.
+        """
+        user = self._normalize(user)
+        if not user:
+            return False, "user must be a non-empty string"
+        with self._lock:
+            if user not in self._processes:
+                return False, f"user '{user}' is not being recorded"
+            entry = self._status.get(user, {})
+            if entry.get("status") != UserState.ERROR.value:
+                return (
+                    False,
+                    f"user '{user}' is not in an errored state",
+                )
+            proc = self._processes.get(user)
+            if proc is not None and proc.is_alive():
+                proc.terminate()
+                proc.join(timeout=2)
+                if proc.is_alive():
+                    proc.kill()
+                    proc.join(timeout=2)
+            self._spawn(user)
         return True, user
 
     def remove(self, user: str) -> tuple[bool, str]:
@@ -321,12 +357,37 @@ class UserStore:
                 if entry.get("removed"):
                     self._cleanup_status(user)
                     continue
+
+                status = entry.get("status")
+                since = float(entry.get("since", 0.0) or 0.0)
+                elapsed = time.time() - since if since else 0.0
+
+                if status == UserState.ERROR.value and since:
+                    if elapsed < ERROR_RESPAWN_COOLDOWN:
+                        continue
+                    last_online = entry.get("last_online")
+                    logger.info(
+                        f"Auto-recovering errored user '{user}' "
+                        f"after {int(elapsed)}s cooldown"
+                    )
+                    with self._lock:
+                        existing = self._processes.get(user)
+                        if existing is not None and existing.is_alive():
+                            continue
+                        self._spawn(user)
+                        if last_online is not None:
+                            new_entry = self._status.get(user, {})
+                            new_entry["last_online"] = last_online
+                            self._status[user] = new_entry
+                    continue
+
                 exit_code = proc.exitcode
                 self._status[user] = {
                     "status": UserState.ERROR.value,
                     "since": time.time(),
                     "message": f"process exited (code={exit_code})",
                     "removed": entry.get("removed", False),
+                    "last_online": entry.get("last_online"),
                 }
             self._stop_event.wait(self._watchdog_interval)
 

@@ -150,6 +150,7 @@ restarting the program.
 | `GET`  | `/list`    | — | Returns the current users and their recording status. |
 | `POST` | `/add`     | `{"user": "<username>"}` | Start recording a new user. |
 | `POST` | `/remove`  | `{"user": "<username>"}` | Stop recording a user. |
+| `POST` | `/refresh` | `{"user": "<username>"}` | Re-spawn the recorder process for a user whose status is `error`. |
 | `GET`  | `/cookies` | — | Returns the current contents of `cookies.json`. |
 | `POST` | `/cookies` | `{"sessionid_ss": "<value>"}` | Updates `sessionid_ss` in `cookies.json` (other keys are preserved). |
 
@@ -184,6 +185,10 @@ curl -s -X POST -H 'Content-Type: application/json' \
 # Remove a user (let the current recording finish, then stop)
 curl -s -X POST -H 'Content-Type: application/json' \
      -d '{"user":"dave"}' http://127.0.0.1:8723/remove
+
+# Re-spawn the recorder for a user whose status is 'error'
+curl -s -X POST -H 'Content-Type: application/json' \
+     -d '{"user":"dave"}' http://127.0.0.1:8723/refresh
 
 # Update sessionid_ss in cookies.json (other cookies are preserved)
 curl -s -X POST -H 'Content-Type: application/json' \

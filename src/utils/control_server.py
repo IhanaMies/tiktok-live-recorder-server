@@ -260,6 +260,18 @@ def _make_handler(
                 print(f"HTTP: Remove user {user}")
                 self._write_json(HTTPStatus.OK, {"ok": True, "user": message})
                 return
+            if self.path == "/refresh":
+                ok, message = store.refresh(user)
+                if not ok and "not being recorded" in message:
+                    self._write_json(HTTPStatus.NOT_FOUND, {"error": message})
+                    return
+                if not ok:
+                    self._write_json(HTTPStatus.BAD_REQUEST, {"error": message})
+                    return
+
+                print(f"HTTP: Refresh user {user}")
+                self._write_json(HTTPStatus.OK, {"ok": True, "user": message})
+                return
             self._write_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     return Handler
