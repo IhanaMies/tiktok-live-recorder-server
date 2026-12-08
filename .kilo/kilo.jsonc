@@ -1,0 +1,27 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "citra": {
+      "type": "local",
+      "command": [
+        "node",
+        "./.kilo/node_modules/@sylphx/citra/dist/runtime-entry.js"
+      ],
+      "enabled": true,
+      "timeout": 60000
+    }
+  },
+  "indexing": {
+    "enabled": true,
+    "provider": "ollama",
+    "model": "mxbai-embed-large",
+    "vectorStore": "lancedb",
+    "ollama": {
+      "baseUrl": "http://host.docker.internal:11434"
+    },
+    "lancedb": {}
+  },
+  "tools": {
+    "filesystem": true
+  }
+}
